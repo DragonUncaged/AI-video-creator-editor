@@ -62,7 +62,7 @@ Category 28 is Science & Technology. Change the default if your channel is in an
 
 ## Thumbnails
 
-Not automated. The agent can suggest a frame (`vedit frame <t> --output`) and text for the thumbnail, but you make the final one.
+`vedit cover` makes `out/thumbnail.jpg` (1280x720) from `cover.json`. The rules are in [thumbnails.md](thumbnails.md). You approve it from `out/cover-sheet.png`.
 
 ## Publishing
 

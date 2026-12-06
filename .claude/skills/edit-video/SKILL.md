@@ -78,15 +78,17 @@ See [review](../review/SKILL.md) and [render](../render/SKILL.md).
 
 1. Write chapters with the [chapters](../chapters/SKILL.md) skill.
 2. Wait for `render --watch` to report the final mux. Then stop it and run `vedit verify --final`.
-3. Write `out/captions.srt` with `vedit captions srt` if the user uploads captions.
-4. Fill in `notes.md`: decisions, every review round, anything to reuse.
-5. Upload only when asked, through [upload-draft](../upload-draft/SKILL.md).
+3. Make the thumbnail with `vedit cover`, following [taste/thumbnails.md](../../../taste/thumbnails.md). It takes a frame of `out/final.mp4` at `at` (output seconds), or the user's photo in `image`. Show the user `out/cover-sheet.png`.
+4. Write `out/captions.srt` with `vedit captions srt` if the user uploads captions.
+5. Fill in `notes.md`: decisions, every review round, anything to reuse.
+6. Upload only when asked, through [upload-draft](../upload-draft/SKILL.md).
 
 ## Done means
 
 - `out/final.mp4` exists, `vedit verify --final` passes or its warnings are explained to the user.
 - No open comments.
 - `out/chapters.txt` passes `vedit chapters check` (long-form only).
+- `out/thumbnail.jpg` (long-form) or `out/cover.jpg` (Shorts) exists and the user has seen the sheet.
 - `notes.md` is filled in.
 
 ## Pitfalls

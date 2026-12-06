@@ -89,9 +89,9 @@ The [generate-video](.claude/skills/generate-video/SKILL.md) skill runs it. The 
 | **1. Script**      | `script.json`: the narration, scene by scene                                                                          | Approve or correct the words         | Free               |
 | **2. Storyboard**  | The animated page, timed by a free draft voice, and `out/storyboard.png` (stills of every scene beside its narration) | Look at the stills                   | Free               |
 | **3. Corrections** | Your changes to the words or the look, with a new storyboard each round                                               | Say when it's right                  | Free               |
-| **4. Video**       | The full video with the draft voice, in the review player                                                             | Leave notes on frames, then approve  | Free               |
+| **4. Video**       | The full video with the draft voice in the review player, plus the cover and thumbnail                                | Leave notes on frames, then approve  | Free               |
 | **5. Voice**       | The ElevenLabs narration, generated once, after showing you the exact cost and your balance                           | Say yes to the cost                  | ElevenLabs credits |
-| **6. Done**        | The 4K render, checked for length and loudness, and the notes                                                         | Publish, or ask for a private upload | Free               |
+| **6. Done**        | The 4K render, checked for length and loudness, the cover on the final timing, and the notes                          | Publish, or ask for a private upload | Free               |
 
 ![A storyboard: each scene's narration beside two stills from the animated page](docs/storyboard.png)
 
@@ -160,8 +160,9 @@ The [edit-video](.claude/skills/edit-video/SKILL.md) skill runs it:
 11. **Review.** `vedit review` opens the player with the 720p preview while the 4K render runs in the background.
 12. **4K render in chunks.** Each kept segment is one cached chunk, so a review note re-renders only its chunk. `vedit render --watch` starts while you are still watching. Renders run under `nice` so the machine stays usable.
 13. **Chapters.** `vedit chapters check` enforces YouTube's rules: the first chapter at 0:00, at least three chapters, each at least 10 seconds long.
-14. **Upload a draft.** Only when you ask. Always private, dry run first. A person makes the video public.
-15. **Write history.** `notes.md` records what you asked for, what the agent did, and every review note, so the next video can reuse any of it.
+14. **Thumbnail.** `vedit cover` lays a frame (or your photo) and a short title out as a YouTube thumbnail and a 9:16 cover, following `taste/thumbnails.md`.
+15. **Upload a draft.** Only when you ask. Always private, dry run first. A person makes the video public.
+16. **Write history.** `notes.md` records what you asked for, what the agent did, and every review note, so the next video can reuse any of it.
 
 `edl.json` (the edit decision list) is the only source of truth. Every render reads it, and so does every review edit. All times in it are on the master clock, the clock of the reference source (usually the mic).
 
@@ -230,8 +231,10 @@ AIvideoEditor/
 │   ├── brand.md                   # colours, fonts, motion timing, how diagrams and 3D look
 │   ├── audio.md                   # EQ, compression, loudness, music and effects
 │   ├── shorts.md                  # 9:16 framing, caption style, hook in the first 2 seconds
+│   ├── thumbnails.md              # cover and thumbnail rules: title, picture, safe zones, sizes
 │   └── youtube.md                 # chapter format, description template, metadata.json
 ├── templates/explainer/           # the animated page: engine.js, an example scene.js, style.css, three.js
+├── templates/cover/               # the cover and thumbnail layout
 ├── cli/                           # Python package that installs the `vedit` command, plus tests
 ├── player/                        # browser review player, served by `vedit review`
 ├── docs/                          # images for this README
@@ -240,12 +243,13 @@ AIvideoEditor/
         ├── script.json            # generated videos: the narration per scene, the theme, the sound
         ├── assets/film/           # generated videos: the animated page (copied from templates/)
         ├── edl.json               # every cut, zoom, blur, overlay and caption setting
+        ├── cover.json             # the cover's title, picture and moment
         ├── notes.md               # what was asked, what the agent did, what you changed
         ├── review.jsonl           # your comments from the player, with the agent's replies
         ├── raw/                   # recorded videos: the untouched sources
         ├── work/                  # transcripts, proxies, render chunks, frames (disposable)
         ├── gen/                   # paid voice, effects and AI clips (kept: they cost money)
-        └── out/                   # storyboard.png, preview.mp4, final.mp4, chapters.txt
+        └── out/                   # storyboard.png, preview.mp4, final.mp4, cover.jpg, thumbnail.jpg, chapters.txt
 ```
 
 ## Putting it on GitHub
@@ -297,6 +301,7 @@ What `vedit` does about it:
 | `voice [--provider elevenlabs\|say\|silent] [--yes]`, `voices`      | Narration per scene with word timings. ElevenLabs is a dry run without `--yes`, with your balance. `voices` lists your voices for free |
 | `build [--provider ...]`                                            | `script.json` plus voice to `edl.json`. The animated page re-times itself to the voice                                                 |
 | `storyboard [--per-scene N]`                                        | `out/storyboard.png`: stills of every scene beside its narration                                                                       |
+| `cover`                                                             | From `cover.json`: the 9:16 cover, the 16:9 YouTube thumbnail and `out/cover-sheet.png` to check them, free                            |
 | `html [page] [--frames t,t]`                                        | Record an animated HTML page frame by frame in headless Chrome, or write stills                                                        |
 | `sound [--only music\|sfx] [--yes]`                                 | ElevenLabs music and effects, dry run without `--yes`. Local effects need no command                                                   |
 | `clips [--yes]`                                                     | AI B-roll through fal.ai, dry run without `--yes`                                                                                      |
@@ -314,7 +319,7 @@ What `vedit` does about it:
 | `review`, `comments list\|wait\|resolve`                            | The player and the comment loop                                                                                                        |
 | `chapters check`, `captions srt`                                    | YouTube chapter rules, output-timeline SRT                                                                                             |
 | `record terminal <tape>`, `record browser <steps.json>`             | VHS terminal recordings, scripted Chrome recordings                                                                                    |
-| `upload [--no-dry-run]`                                             | YouTube Data API upload, always private                                                                                                |
+| `upload [--no-dry-run] [--thumbnail-only]`                          | YouTube Data API upload, always private, with the thumbnail from `vedit cover`                                                         |
 
 ## Hard rules for the agent
 
@@ -359,6 +364,7 @@ The tests cover:
 - an end-to-end render of synthetic footage through every effect
 - the generated-video path: word timing, cue scheduling, builds, local effects, and the ElevenLabs balance guard
 - the animated page: capture is frame-exact and cached, and a draft flow from script to storyboard calls no paid API
+- covers: `cover.json` defaults, the sizes and the 2 MB limit, the title inside Instagram's grid crop, and page text hidden from the picture
 
 The ElevenLabs and fal.ai clients are tested against mocked responses, so the tests never spend money. Tests that need Chrome are skipped where it isn't installed.
 

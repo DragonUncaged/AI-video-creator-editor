@@ -39,7 +39,7 @@ Never print the client secret or the token.
    vedit upload
    ```
 
-   It prints what it would upload: file, size, duration, title, description length, chapters, privacy.
+   It prints what it would upload: file, size, title, privacy, the thumbnail, tags and description. The thumbnail is `out/cover.jpg` for a vertical video (a Short) and `out/thumbnail.jpg` otherwise. If there's none, make one with `vedit cover` and show the user `out/cover-sheet.png` first.
 
 3. Show the user a confirmation block and wait:
 
@@ -48,6 +48,7 @@ Never print the client secret or the token.
    File       : out/final.mp4 (2.1 GB, 14:52)
    Title      : How I edit videos with Claude Code
    Privacy    : private
+   Thumbnail  : out/thumbnail.jpg
    Chapters   : 7
    Reversible : yes, the video can be deleted from YouTube Studio
    Type "yes, upload it" to go ahead.
@@ -61,10 +62,13 @@ Never print the client secret or the token.
 
 5. The command reads the video back from the API and reports its id and privacy status. Tell the user the YouTube Studio link and confirm the status says private. If the read-back fails, say the upload state is unknown. Don't claim success.
 
+   It then waits for YouTube to finish processing and sets the thumbnail. If that fails, the video is still uploaded and private; tell the user why (usually a channel that isn't phone-verified). `vedit upload --thumbnail-only` sets or replaces the thumbnail later. That's an outward action too: dry run, then a yes.
+
 6. Add the video id and upload date to `notes.md`.
 
 ## Pitfalls
 
 - Don't upload `preview.mp4`. Check the file is `out/final.mp4` and that `vedit verify --final` passed.
-- Each upload uses a large share of the default daily API quota, and a failed upload can still use it. Don't retry in a loop.
+- Uploads have their own daily limit (100 a day per Google Cloud project), and a failed upload still counts. A thumbnail costs 50 units of the separate 10,000-unit daily quota. Don't retry in a loop.
+- Always upload private. Since November 2026, a YouTube upload that doesn't set its privacy goes public. `vedit upload` always sets private.
 - Captions are a separate step. `vedit captions srt` writes `out/captions.srt`, and the user uploads it in Studio.

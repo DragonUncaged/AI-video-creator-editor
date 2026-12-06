@@ -1,13 +1,19 @@
 """Upload the final render to YouTube as a private video. Never public: a person publishes.
 
 Dry run by default. A real upload needs --no-dry-run, and the agent must get a yes in the session first.
+
+The thumbnail from `vedit cover` goes up with it: out/cover.jpg for a vertical video (a Short),
+out/thumbnail.jpg otherwise. YouTube applies a Short's thumbnail only after it finishes processing,
+so the upload waits for that first.
 """
 from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 
+from . import media
 from .chapters import check, fmt, parse
 from .project import Video, VeditError, read_json
 
@@ -69,12 +75,57 @@ def _credentials():
     return creds
 
 
+def thumbnail_for(video: Video, file: Path) -> Path | None:
+    """out/cover.jpg for a vertical video, out/thumbnail.jpg otherwise, if `vedit cover` made it."""
+    info = media.probe(file)
+    p = video.out / ("cover.jpg" if info.get("height", 0) > info.get("width", 0) else "thumbnail.jpg")
+    return p if p.exists() else None
+
+
+def _thumb_line(video: Video, thumb: Path | None) -> str:
+    if not thumb:
+        return "thumbnail   none (run `vedit cover` to make one)"
+    return f"thumbnail   {video.rel(thumb)} ({thumb.stat().st_size // 1000} KB), set once YouTube finishes processing"
+
+
+def set_thumbnail(yt, vid: str, thumb: Path, log=print, wait: float = 600, every: float = 10, sleep=time.sleep) -> bool:
+    """Wait until YouTube has processed the video, then set its thumbnail. Never raises on a refusal:
+    the video is already up, private, and the thumbnail can be set later with --thumbnail-only."""
+    from googleapiclient.errors import HttpError
+    from googleapiclient.http import MediaFileUpload
+    waited = 0.0
+    while True:
+        items = yt.videos().list(part="status", id=vid).execute().get("items") or []
+        state = items[0]["status"].get("uploadStatus") if items else "missing"
+        if state == "processed":
+            break
+        if state in ("failed", "rejected", "deleted", "missing"):
+            log(f"thumbnail not set: YouTube reports the video as {state}")
+            return False
+        if waited >= wait:
+            log("thumbnail not set yet: YouTube is still processing. Later: vedit upload --thumbnail-only")
+            return False
+        log(f"  waiting for YouTube to process the video ({state})")
+        sleep(every)
+        waited += every
+    try:
+        yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload(str(thumb), mimetype="image/jpeg")).execute()
+    except HttpError as e:
+        log(f"thumbnail not set: {getattr(e, 'reason', None) or e}. "
+            "Custom thumbnails need a channel verified by phone (youtube.com/verify).")
+        return False
+    log(f"thumbnail set from {thumb.name}")
+    return True
+
+
 def upload(video: Video, file: Path, metadata: Path, dry_run: bool, log=print) -> dict:
     body = build_request(video, file, metadata)
+    thumb = thumbnail_for(video, file)
     size_mb = file.stat().st_size / 1e6
     log(f"file        {video.rel(file)} ({size_mb:.0f} MB)")
     log(f"title       {body['snippet']['title']}")
     log("privacy     private (fixed; a person publishes)")
+    log(_thumb_line(video, thumb))
     log(f"tags        {', '.join(body['snippet']['tags']) or '-'}")
     log("description:\n" + "\n".join("  " + ln for ln in body["snippet"]["description"].splitlines()))
     if dry_run:
@@ -98,4 +149,25 @@ def upload(video: Video, file: Path, metadata: Path, dry_run: bool, log=print) -
     log(f"uploaded {vid}, read back privacy: {privacy}")
     if privacy != "private":
         raise VeditError(f"Video {vid} reads back as {privacy}, not private. Check it in YouTube Studio now.")
+    if thumb:
+        result["thumbnail"] = set_thumbnail(yt, vid, thumb, log)
+        (video.out / "upload.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
+
+
+def thumbnail_only(video: Video, file: Path, dry_run: bool, log=print) -> bool:
+    """Set or replace the thumbnail of the video uploaded earlier (out/upload.json)."""
+    rec = video.out / "upload.json"
+    if not rec.exists():
+        raise VeditError("No out/upload.json: nothing has been uploaded from this folder yet.")
+    vid = json.loads(rec.read_text())["id"]
+    thumb = thumbnail_for(video, file)
+    if not thumb:
+        raise VeditError("No thumbnail to set. Run `vedit cover` first.")
+    log(f"video       {vid}")
+    log(_thumb_line(video, thumb))
+    if dry_run:
+        log("DRY RUN: nothing was sent. Re-run with --no-dry-run after the user confirms.")
+        return False
+    from googleapiclient.discovery import build
+    return set_thumbnail(build("youtube", "v3", credentials=_credentials()), vid, thumb, log)

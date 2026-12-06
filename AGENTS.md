@@ -42,13 +42,15 @@ taste/                     style.md, brand.md, audio.md, shorts.md, youtube.md, 
 cli/                       the vedit Python package (installed into .venv)
 player/                    the browser review player, served by `vedit review`
 templates/explainer/       the animated explainer page: engine.js, an example scene.js, three.js
+templates/cover/           the cover and thumbnail layout used by `vedit cover`
 videos/<date>-<slug>/      gitignored: footage, voice, notes and comments stay on this machine
   raw/                     source footage, symlinked or copied. Never modify.
   work/                    transcripts, proxies, render chunks, frames, OCR (disposable)
   edl.json                 the edit: every cut, zoom, blur, overlay, caption setting
   review.jsonl             the user's comments from the player
   notes.md                 brief, decisions, review rounds, reuse notes
-  out/                     preview.mp4, final.mp4, chapters.txt, metadata.json
+  out/                     preview.mp4, final.mp4, chapters.txt, metadata.json, cover.jpg, thumbnail.jpg
+  cover.json               the cover's title, picture and moment (`vedit cover`)
   script.json              generated videos only: narration and visuals per scene
   assets/                  generated videos only: the user's clips, screenshots, demos
   gen/                     generated videos only: paid voice and AI clips, kept (they cost money)
@@ -86,7 +88,7 @@ For a video made from a topic, follow [.claude/skills/generate-video/SKILL.md](.
 
 ElevenLabs credits are scarce. Never call it before the user has approved the draft video.
 
-Read `taste/script.md` before writing a script, and `taste/motion.md` before building an animated explainer page. Read `taste/style.md` and `taste/brand.md` before the polish stage, `taste/shorts.md` for any 9:16 video, and `taste/youtube.md` before chapters and upload. Taste files are defaults. The user can override any of them for one video. Record the override in notes.md.
+Read `taste/script.md` before writing a script, and `taste/motion.md` before building an animated explainer page. Read `taste/thumbnails.md` before `vedit cover`. Read `taste/style.md` and `taste/brand.md` before the polish stage, `taste/shorts.md` for any 9:16 video, and `taste/youtube.md` before chapters and upload. Taste files are defaults. The user can override any of them for one video. Record the override in notes.md.
 
 To reuse an earlier edit ("do the intro like last month's video"), find the folder under `videos/`, read its `notes.md` and `edl.json`, and copy the relevant entries.
 

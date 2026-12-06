@@ -1,0 +1,147 @@
+<!doctype html>
+<!--
+  The cover and thumbnail layout. `vedit cover` opens this page once per size with window.COVER:
+    {format: "cover" | "thumbnail", width, height, image, title, kicker, accent, focus: [x, y], zoom, theme}
+  and screenshots it when window.__cover_ready is true. Change the look here; the theme variables
+  are the explainer's (templates/explainer/style.css), so a video's script.json html.theme applies.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+:root {
+  --text: #eef3ff;
+  --blue: #3d8bff;
+  --cyan: #62d6ff;
+  --violet: #9b6bff;
+  --red: #ff4d5e;
+  --green: #3ee08f;
+  --yellow: #ffd23f;
+  --sans: "Avenir Next", "Helvetica Neue", Arial, sans-serif;
+  --bg-top: #040919;
+  --bg-mid: #07112c;
+  --bg-bottom: #0a1434;
+  --glow-stage: rgba(61, 139, 255, 0.20);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { overflow: hidden; background: var(--bg-top); }
+#frame { position: relative; overflow: hidden; font-family: var(--sans); color: var(--text); }
+.bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 60% 55%, var(--glow-stage), transparent 70%),
+    linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 55%, var(--bg-bottom) 100%);
+}
+#pic {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0;
+  /* Fade the picture's own edges, so a picture that doesn't fill the frame melts into the background. */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%);
+}
+.scrim { position: absolute; inset: 0; }
+#title { position: absolute; }
+.kicker {
+  display: inline-block; font-weight: 800; letter-spacing: 0.08em; color: #04112b;
+  background: var(--blue); border-radius: 10px; text-transform: uppercase;
+}
+h1 { font-weight: 800; line-height: 1.02; letter-spacing: -0.015em; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.55); }
+h1 .w { display: inline-block; white-space: pre; }
+h1 .hl { color: var(--accent); }
+
+/* 9:16 cover. Title and picture sit in the centre square (y 420 to 1500): every crop keeps it,
+   from the full 9:16 to Instagram's 3:4 grid and the 1:1 feed cover. */
+.cover #title { left: 72px; right: 72px; top: 456px; }
+.cover .kicker { font-size: 30px; padding: 12px 18px; margin-bottom: 26px; }
+.cover .scrim { background: linear-gradient(180deg, color-mix(in srgb, var(--bg-top) 92%, transparent) 0%,
+                                            color-mix(in srgb, var(--bg-top) 70%, transparent) var(--fade-a),
+                                            transparent var(--fade-b)); }
+
+/* 16:9 thumbnail. Title on the left, picture on the right. */
+.thumbnail #title { left: 64px; width: 560px; top: 50%; transform: translateY(-50%); }
+.thumbnail .kicker { font-size: 24px; padding: 10px 14px; margin-bottom: 20px; }
+/* A tall picture is narrower than the thumbnail: fade its sides as well, so no edge shows. */
+.thumbnail #pic {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%),
+                      linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%);
+  -webkit-mask-composite: source-in;
+          mask-image: linear-gradient(180deg, transparent 0, #000 9%, #000 91%, transparent 100%),
+                      linear-gradient(90deg, transparent 0, #000 14%, #000 86%, transparent 100%);
+          mask-composite: intersect;
+}
+.thumbnail .scrim { background: linear-gradient(90deg, color-mix(in srgb, var(--bg-top) 96%, transparent) 0%,
+                                                color-mix(in srgb, var(--bg-top) 88%, transparent) 40%,
+                                                transparent 66%); }
+</style>
+</head>
+<body>
+<div id="frame">
+  <div class="bg"></div>
+  <img id="pic" alt="">
+  <div class="scrim"></div>
+  <div id="title"><div class="kicker" id="kicker"></div><h1 id="h1"></h1></div>
+</div>
+<script>
+(async () => {
+  const C = window.COVER;
+  const W = C.width, H = C.height;
+  const root = document.documentElement;
+  for (const [k, v] of Object.entries(C.theme || {})) root.style.setProperty(`--${k}`, v);
+  const accent = /^[a-z-]+$/.test(C.accent) ? `var(--${C.accent})` : C.accent;
+  root.style.setProperty('--accent', accent);
+
+  document.body.style.width = W + 'px'; document.body.style.height = H + 'px';
+  const frame = document.getElementById('frame');
+  frame.style.width = W + 'px'; frame.style.height = H + 'px';
+  frame.className = C.format;
+
+  // A word starting with * gets the accent colour, as in scene.js headlines.
+  const h1 = document.getElementById('h1');
+  C.title.split(/\s+/).filter(Boolean).forEach((w, i, all) => {
+    const s = document.createElement('span');
+    s.className = 'w' + (w.startsWith('*') ? ' hl' : '');
+    s.textContent = w.replace(/^\*/, '').replace(/\*$/, '');
+    h1.appendChild(s);
+    if (i < all.length - 1) h1.appendChild(document.createTextNode(' '));
+  });
+  const kicker = document.getElementById('kicker');
+  if (C.kicker) kicker.textContent = C.kicker; else kicker.remove();
+
+  await document.fonts.ready;
+
+  // Shrink the title until it fits its box: no word wider than the box, no taller than maxH.
+  const box = document.getElementById('title');
+  const [start, min, maxH] = C.format === 'cover' ? [124, 60, 470] : [96, 44, 470];
+  let size = start;
+  const fits = () => h1.scrollHeight <= maxH && [...h1.querySelectorAll('.w')].every((w) => w.offsetWidth <= box.clientWidth);
+  h1.style.fontSize = size + 'px';
+  while (size > min && !fits()) { size -= 2; h1.style.fontSize = size + 'px'; }
+
+  // Place the picture so its focus point lands where the layout wants it.
+  const pic = document.getElementById('pic');
+  pic.src = C.image;
+  await pic.decode();
+  const iw = pic.naturalWidth, ih = pic.naturalHeight;
+  const [fx, fy] = C.focus;
+  let s, tx, ty;
+  if (C.format === 'cover') {
+    const bottom = box.offsetTop + box.offsetHeight;
+    s = Math.max(W / iw, H / ih) * C.zoom;
+    tx = W * 0.5;
+    ty = (bottom + (H + W) / 2) / 2 + 10;  // the middle of what's left of the centre square
+    root.style.setProperty('--fade-a', `${Math.round((bottom - 40) / H * 100)}%`);
+    root.style.setProperty('--fade-b', `${Math.round((bottom + 160) / H * 100)}%`);
+  } else {
+    // A tall picture shows the band around its focus; a wide one fills the frame.
+    s = (ih > iw ? H / (ih * 0.52) : Math.max(W / iw, H / ih)) * C.zoom;
+    tx = W * (ih > iw ? 0.75 : 0.66);
+    ty = H * 0.52;
+  }
+  pic.style.width = iw + 'px'; pic.style.height = ih + 'px';
+  pic.style.transform = `translate(${(tx - fx * iw * s).toFixed(1)}px, ${(ty - fy * ih * s).toFixed(1)}px) scale(${s.toFixed(5)})`;
+
+  document.title = String(size);
+  window.__cover_ready = true;
+})().catch((e) => { window.__cover_error = String(e); });
+</script>
+</body>
+</html>

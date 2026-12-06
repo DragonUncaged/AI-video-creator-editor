@@ -19,9 +19,9 @@ The flow has seven stops. The user signs off at each stop before the next one st
 | 1. Script | `script.json`, shown with `vedit script --text` | Approves or corrects the words | Nothing |
 | 2. Storyboard | The animated page, timed by a free draft voice, and `out/storyboard.png` | Looks at the stills | Nothing |
 | 3. Corrections | Fixes to the words and the look, with a new storyboard | Signs off on the storyboard | Nothing |
-| 4. Video | The full preview with the draft voice, in the review player | Leaves notes on frames | Nothing |
+| 4. Video | The full preview with the draft voice, in the review player, and the cover (`out/cover-sheet.png`) | Leaves notes on frames, approves the cover | Nothing |
 | 5. Voice | The ElevenLabs narration, generated once | Says yes to the cost shown | ElevenLabs credits |
-| 6. Done | 4K render, verify, notes | Publishes, or asks for a private upload | Nothing |
+| 6. Done | 4K render, the cover again on the final timing, verify, notes | Publishes, or asks for a private upload | Nothing |
 
 Tell the user which stop you're at, and what you need from them to move on.
 
@@ -136,6 +136,16 @@ vedit comments wait                # in the background: wakes you when notes arr
 
 The preview still has the draft voice. Fix each note, `vedit preview`, then reply with `vedit comments resolve <id> --status fixed --reply "..."`. Go to stop 5 only when the user approves the video.
 
+### The cover
+
+At stop 4, make the cover and thumbnail too, while the look is fresh and nothing is spent. Follow [taste/thumbnails.md](../../../taste/thumbnails.md).
+
+```bash
+vedit cover        # writes a starter cover.json the first time
+```
+
+Set `title` in `cover.json` (3 to 6 words, one `*accent` word, a promise the video keeps) and `at` (a scene id, so it survives the re-timing at stop 5). Look at `out/cover-sheet.png` before showing it: the title must be readable in the smallest sizes and inside the dashed grid band. Show the user the sheet with the draft video.
+
 ## Stop 5: ElevenLabs voice, last
 
 Set `"voice": {"provider": "elevenlabs", "voice_id": "..."}` in script.json, then:
@@ -155,6 +165,7 @@ If the user asked for paid effects or music, run `vedit sound` (dry run, ask, th
 
 ```bash
 vedit render                       # 4K, low priority, in the background
+vedit cover                        # again: the ElevenLabs voice re-timed the page
 vedit verify --final
 ```
 

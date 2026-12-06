@@ -564,10 +564,13 @@ def cmd_record(args):
 
 
 def cmd_upload(args):
-    from .upload import upload
+    from .upload import thumbnail_only, upload
     v = _video(args)
-    upload(v, Path(args.file) if args.file else v.out / "final.mp4",
-           Path(args.metadata) if args.metadata else v.out / "metadata.json", not args.no_dry_run)
+    file = Path(args.file) if args.file else v.out / "final.mp4"
+    if args.thumbnail_only:
+        thumbnail_only(v, file, not args.no_dry_run)
+        return 0
+    upload(v, file, Path(args.metadata) if args.metadata else v.out / "metadata.json", not args.no_dry_run)
 
 
 # ---------------------------------------------------------------------------
@@ -665,6 +668,13 @@ def cmd_html(args):
 def cmd_storyboard(args):
     from . import storyboard
     storyboard.make(_video(args), args.per_scene)
+    return 0
+
+
+def cmd_cover(args):
+    from . import cover
+    cover.make(_video(args))
+    print("look at out/cover-sheet.png. To change it, edit cover.json and run vedit cover again.")
     return 0
 
 
@@ -890,6 +900,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--output")
     p = add("storyboard", cmd_storyboard, "still frames of every scene on one sheet, for corrections before the video")
     p.add_argument("--per-scene", type=int, default=2)
+    add("cover", cmd_cover, "the 9:16 cover and the 16:9 YouTube thumbnail, from cover.json, with a review sheet")
     p = add("sound", cmd_sound, "music bed and sound effects through ElevenLabs (dry run unless --yes)")
     p.add_argument("--only", choices=["music", "sfx"])
     p.add_argument("--yes", action="store_true", help="spend the credits the dry run showed")
@@ -901,6 +912,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = add("upload", cmd_upload, "upload to YouTube as private (dry run unless --no-dry-run)")
     p.add_argument("--file")
     p.add_argument("--metadata")
+    p.add_argument("--thumbnail-only", action="store_true", help="set or replace the thumbnail of the video uploaded earlier")
     p.add_argument("--no-dry-run", action="store_true")
     return ap
 

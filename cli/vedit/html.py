@@ -102,8 +102,11 @@ SEEK_JS = """t => {
 
 
 def render(page: Path, out: Path, width: int, height: int, fps: float, duration: float, data: dict | None = None,
-           design_width: int = DESIGN_WIDTH, frames: list[float] | None = None, log=print) -> Path:
-    """Capture `page` to `out` (an .mp4), or with `frames`, to one PNG per time named out.<t>.png."""
+           design_width: int = DESIGN_WIDTH, frames: list[float] | None = None, css: str | None = None,
+           log=print) -> Path:
+    """Capture `page` to `out` (an .mp4), or with `frames`, to one PNG per time named out.<t>.png.
+
+    `css` is added to the page after it loads, e.g. to hide its captions for a cover picture."""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as e:
@@ -131,6 +134,8 @@ def render(page: Path, out: Path, width: int, height: int, fps: float, duration:
             pg.add_init_script(f"window.VEDIT = {json.dumps(payload)};")
             pg.goto(f"http://127.0.0.1:{port}/{page.name}", wait_until="load")
             pg.evaluate("() => document.fonts ? document.fonts.ready.then(() => true) : true")
+            if css:
+                pg.add_style_tag(content=css)
             pg.wait_for_timeout(300)
             if errors:
                 raise VeditError(f"{page.name} threw: {errors[0]}")
