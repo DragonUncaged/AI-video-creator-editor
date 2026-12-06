@@ -1,0 +1,22 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    # macOS has the fonts and a current Homebrew ffmpeg (7+). VideoToolbox is unreliable on
+    # hosted runners, so the suite uses the software encoder.
+    runs-on: macos-latest
+    env:
+      VEDIT_ENCODER: x264
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: brew install ffmpeg
+      - run: pip install -e "cli[dev]" ruff
+      - run: ruff check cli --select F,E9,B --ignore B905
+      - run: python -m pytest cli/tests -q

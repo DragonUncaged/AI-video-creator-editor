@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="title-block">
+      <h1 id="title">Review</h1>
+      <span class="meta" id="meta"></span>
+    </div>
+    <div class="status-chips">
+      <span class="chip" id="chip-preview" title="Preview render">Preview</span>
+      <span class="chip" id="chip-final" title="Final render">Final</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage">
+      <div class="viewer" id="viewer">
+        <video id="video" preload="auto" playsinline></video>
+        <div class="boxes" id="boxes"></div>
+        <div class="hit" id="hit" aria-label="Click to pause and leave a note. Drag to mark a region."></div>
+        <div class="empty" id="empty" hidden>
+          <p class="empty-title">No preview yet</p>
+          <p class="empty-sub">The agent runs <code>vedit preview</code>. This page picks it up on its own.</p>
+        </div>
+        <form class="composer" id="composer" hidden autocomplete="off">
+          <div class="composer-head">
+            <span class="composer-time" id="composer-time">00:00.0</span>
+            <span class="composer-hint" id="composer-hint">Whole frame</span>
+          </div>
+          <textarea id="composer-text" rows="3" placeholder="What should change here?"></textarea>
+          <div class="composer-actions">
+            <button type="button" class="btn ghost icon" id="mic" title="Dictate (click again to stop)" aria-label="Dictate" hidden>
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+            </button>
+            <span class="spacer"></span>
+            <button type="button" class="btn ghost" id="composer-cancel">Cancel</button>
+            <button type="submit" class="btn primary" id="composer-save">Save note</button>
+          </div>
+          <div class="composer-keys">Enter saves · Shift+Enter new line · Esc cancels</div>
+        </form>
+      </div>
+
+      <div class="transport">
+        <button class="btn icon play" id="play" aria-label="Play">
+          <svg class="i-play" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+          <svg class="i-pause" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+        </button>
+        <span class="time"><span id="cur">00:00.0</span><span class="sep">/</span><span id="dur">00:00.0</span></span>
+        <div class="timeline" id="timeline">
+          <div class="track">
+            <div class="progress" id="progress"></div>
+            <div class="ticks" id="ticks"></div>
+          </div>
+          <div class="chapters" id="chapters"></div>
+          <div class="pins" id="pins"></div>
+          <div class="playhead" id="playhead"></div>
+          <div class="hover" id="hover" hidden><span id="hover-time"></span><span id="hover-label"></span></div>
+        </div>
+        <button class="btn ghost small" id="note-btn" title="Note on this frame (C)">Note</button>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-filter="open" role="tab">Open <span class="count" id="count-open">0</span></button>
+        <button class="tab" data-filter="all" role="tab">All <span class="count" id="count-all">0</span></button>
+      </div>
+      <ol class="comments" id="comments"></ol>
+      <div class="no-comments" id="no-comments">
+        Click the video to leave a note. Drag to mark the part of the frame you mean.
+      </div>
+      <footer class="keys">
+        <span><kbd>Space</kbd> play</span>
+        <span><kbd>←</kbd><kbd>→</kbd> 2 s</span>
+        <span><kbd>,</kbd><kbd>.</kbd> frame</span>
+        <span><kbd>[</kbd><kbd>]</kbd> cut</span>
+        <span><kbd>C</kbd> note</span>
+        <span><kbd>N</kbd> next open</span>
+      </footer>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

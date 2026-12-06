@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vedit"
+version = "0.1.0"
+description = "Mechanical layer of the AI video editor: transcripts, sync, cuts, renders, review."
+license = {text = "MIT"}
+requires-python = ">=3.11"
+dependencies = ["numpy>=1.26", "pillow>=10", "requests>=2.31", "pygments>=2.14"]
+
+[project.optional-dependencies]
+# mlx-whisper needs Apple Silicon and ocrmac needs macOS. Elsewhere these extras install nothing:
+# use the scribe or openai transcription providers, and check screens for secrets by eye.
+local = ["mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'"]
+ocr = ["ocrmac>=1.0; sys_platform == 'darwin'"]
+record = ["playwright>=1.45"]
+youtube = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]
+dev = ["pytest>=8"]
+all = ["vedit[local,ocr,record,youtube,dev]"]
+
+[project.scripts]
+vedit = "vedit.cli:main"
+
+[tool.setuptools]
+packages = ["vedit"]

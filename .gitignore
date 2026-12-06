@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Secrets: keys live in .env, never in git. .env.example is the empty template and stays tracked.
+.env
+.env.*
+!.env.example
+
+# Agent scratch space: Lavish review pages and the one-off scripts and stills an agent made for
+# them, plus each agent's personal settings. They hold local paths and drafts of your videos.
+.lavish/
+.claude/settings.local.json
+.codex/
+
+# OS and editors
+.DS_Store
+.idea/
+.vscode/
+
+# Your videos stay out of git. Footage, transcripts, notes and review comments can hold personal
+# data. To version one video's history, add an exception, for example:
+#   !videos/2026-12-05-my-video/
+#   videos/2026-12-05-my-video/*/
+videos/*
+!videos/.gitkeep
