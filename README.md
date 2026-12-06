@@ -360,7 +360,7 @@ The tests cover:
 - the generated-video path: word timing, cue scheduling, builds, local effects, and the ElevenLabs balance guard
 - the animated page: capture is frame-exact and cached, and a draft flow from script to storyboard calls no paid API
 
-The ElevenLabs and fal.ai clients are tested against mocked responses, so the tests never spend money. Tests that need Chrome are skipped where it isn't installed. GitHub Actions runs the suite on every push (`.github/workflows/tests.yml`).
+The ElevenLabs and fal.ai clients are tested against mocked responses, so the tests never spend money. Tests that need Chrome are skipped where it isn't installed.
 
 ## How it maps to the video
 
