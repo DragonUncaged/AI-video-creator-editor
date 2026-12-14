@@ -14,7 +14,7 @@ This project rebuilds the workflow described in [this video on editing YouTube v
 ## Quick start
 
 ```sh
-git clone <this repo> ai-video-editor && cd ai-video-editor
+git clone https://github.com/DragonUncaged/AI-video-creator-editor.git && cd AI-video-creator-editor
 python3 -m venv .venv                      # Python 3.11 or newer
 .venv/bin/pip install -e "cli[all]"        # Mac-only extras are skipped on other systems
 .venv/bin/playwright install chromium      # only if Google Chrome isn't installed: animated pages render in it
@@ -206,7 +206,7 @@ The design follows one rule: **if a step gives the same result every time, it be
 ## Folder layout
 
 ```
-AIvideoEditor/
+AI-video-creator-editor/
 ├── AGENTS.md                      # entry point for every agent: the flows, hard rules, where files go
 ├── CLAUDE.md, GEMINI.md           # import AGENTS.md, plus a few agent-specific notes
 ├── .agents/skills -> .claude/skills   # the same skills, where Codex looks for them
@@ -343,7 +343,7 @@ These live in `AGENTS.md`. Everything in `taste/` is a default the agent can bre
   - Drafts use the `silent` voice.
   - Transcription uses the `scribe` or `openai` provider.
   - Secret-scanning OCR isn't available, so check screens by eye.
-- ffmpeg and ffprobe 7.0 or newer. `vedit doctor` checks the version.
+- ffmpeg and ffprobe 6.0 or newer (7+ recommended). `vedit doctor` checks the version.
 - Python 3.11 or newer.
 - For animated pages and browser recordings: Playwright and Google Chrome, or Playwright's Chromium.
 - Optional:
@@ -366,7 +366,7 @@ The tests cover:
 - the animated page: capture is frame-exact and cached, and a draft flow from script to storyboard calls no paid API
 - covers: `cover.json` defaults, the sizes and the 2 MB limit, the title inside Instagram's grid crop, and page text hidden from the picture
 
-The ElevenLabs and fal.ai clients are tested against mocked responses, so the tests never spend money. Tests that need Chrome are skipped where it isn't installed.
+The ElevenLabs and fal.ai clients are tested against mocked responses, so the tests never spend money. `cli/tests/conftest.py` keeps every run hermetic: it ignores your `.env`, clears API keys and fails any test that tries a real HTTP request. Tests that need Chrome are skipped where it isn't installed.
 
 ## How it maps to the video
 

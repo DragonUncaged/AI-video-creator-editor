@@ -41,15 +41,12 @@ def cmd_doctor(args):
         print(f"{'ok  ' if good else 'MISS'}  {label}{'  ' + detail if detail else ''}")
 
     ff = shutil.which(media.FFMPEG)
-    line(ff, "ffmpeg", ff or "brew install ffmpeg (macOS) or a 7.x+ static build")
+    line(ff, "ffmpeg", ff or "brew install ffmpeg (macOS) or apt install ffmpeg (Linux)")
     if ff:
-        import re
-        import subprocess
-        first = subprocess.run([media.FFMPEG, "-version"], capture_output=True, text=True).stdout.split("\n")[0]
-        m = re.search(r"version n?(\d+)\.", first)
-        major = int(m.group(1)) if m else 0
-        # Filter graphs go in through `-/filter_complex <file>`, which ffmpeg added in 7.0.
-        line(major >= 7 or not m, "ffmpeg 7 or newer", first.split(" Copyright")[0])
+        # ffmpeg 7+ reads filter graphs with `-/filter_complex <file>`, older ones with
+        # `-filter_complex_script`. vedit picks the right one, so 6.x works too.
+        major = media.ffmpeg_major()
+        line(major is None or major >= 6, "ffmpeg 6 or newer", f"version {major}" if major else "version unknown")
     line(shutil.which(media.FFPROBE), "ffprobe")
     if ff:
         import subprocess

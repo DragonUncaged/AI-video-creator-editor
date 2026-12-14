@@ -161,6 +161,9 @@ def test_elevenlabs_is_a_dry_run_without_yes_and_parses_a_response(tmp_path, mon
         return FakeResp(200, {"audio_base64": base64.b64encode(mp3.read_bytes()).decode(), "alignment": al})
 
     monkeypatch.setattr(requests, "post", post)
+    # --yes checks the balance first. Answer it here so the test never reaches the real API.
+    monkeypatch.setattr(requests, "get", lambda url, headers, timeout: FakeResp(
+        200, {"character_count": 0, "character_limit": 10_000}))
     monkeypatch.setenv("ELEVENLABS_API_KEY", "k")
     res = tts.synthesize(v, script, cfg, None, yes=True, log=lambda *_: None)
     assert res["made"] == 1
@@ -292,6 +295,8 @@ def test_sound_is_a_dry_run_without_yes_and_explains_paid_music(tmp_path, monkey
         return FakeResp(200, content=b"ID3fake")
 
     monkeypatch.setattr(requests, "post", post)
+    monkeypatch.setattr(requests, "get", lambda url, headers, timeout: FakeResp(
+        200, {"character_count": 0, "character_limit": 10_000}))
     monkeypatch.setenv("ELEVENLABS_API_KEY", "k")
     assert sound.generate([rows[1]], yes=True, log=lambda *_: None)["made"] == 1
     assert calls[-1].endswith("/v1/sound-generation") and rows[1]["path"].exists()
