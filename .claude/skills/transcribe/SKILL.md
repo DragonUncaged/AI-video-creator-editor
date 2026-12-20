@@ -24,7 +24,7 @@ vedit words 131.2 134.0                 # every word with start/end times in a r
 
 | Provider | When | Notes |
 |---|---|---|
-| `local` (default) | Always available | mlx-whisper on Apple Silicon. Free. Audio stays on the machine. First run downloads the model. |
+| `local` (default) | Always available | mlx-whisper on Apple Silicon, faster-whisper on Linux, Windows and Intel Macs. Free. Audio stays on the machine. First run downloads the model. |
 | `scribe` | The user set `ELEVENLABS_API_KEY` and chose it | Best at keeping fillers, repeats and audio events. Uploads audio to ElevenLabs. |
 | `openai` | The user set `OPENAI_API_KEY` and chose it | whisper-1 with word timestamps. Uploads audio to OpenAI. Most likely to drop repeated words. |
 

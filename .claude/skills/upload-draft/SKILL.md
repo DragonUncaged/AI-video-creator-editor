@@ -33,6 +33,8 @@ Never print the client secret or the token.
 
    Chapters from `out/chapters.txt` are appended to the description if it doesn't already contain them.
 
+   Then check it: `vedit metadata check`. It lists what YouTube would reject (title over 100 characters, `<` or `>` in the title or description, a description over 5000 bytes with the chapters added, tags over 500 characters, a category you can't upload to) and warnings for taste (a title search will cut off, repeated tags, a Short over 3 minutes). Fix the problems. Show the user the warnings. `vedit upload` runs the same check and refuses until the problems are gone.
+
 2. Dry run (the default):
 
    ```bash
