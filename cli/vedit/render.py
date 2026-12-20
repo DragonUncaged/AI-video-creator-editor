@@ -403,7 +403,7 @@ def run_job(job: Job, q: Quality, prefix: list[str] | None) -> None:
     tmp = job.path.with_name(job.path.stem + ".tmp.ts")
     args = [a for inp in job.graph.inputs for a in inp]
     try:
-        media.ffmpeg(*args, "-/filter_complex", str(script), "-map", "[vout]", "-an", *encoder_args(q),
+        media.ffmpeg(*args, media.filter_script_option(), str(script), "-map", "[vout]", "-an", *encoder_args(q),
                      "-f", "mpegts", tmp, prefix=prefix)
         os.replace(tmp, job.path)
     finally:

@@ -19,6 +19,28 @@ FFMPEG = os.environ.get("VEDIT_FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("VEDIT_FFPROBE", "ffprobe")
 
 
+@functools.cache
+def ffmpeg_major() -> int | None:
+    """ffmpeg's major version, or None for builds that don't say (git snapshots print `N-12345-g...`)."""
+    import re
+    try:
+        first = subprocess.run([FFMPEG, "-version"], capture_output=True, text=True).stdout.split("\n")[0]
+    except OSError:
+        return None
+    m = re.search(r"version n?(\d+)\.", first)
+    return int(m.group(1)) if m else None
+
+
+def filter_script_option() -> str:
+    """The option that reads a filter graph from a file.
+
+    ffmpeg 7 added `-/filter_complex <file>` and deprecated `-filter_complex_script`, which later
+    releases drop. Older ffmpeg (Ubuntu 24.04 ships 6.1) only knows the script form.
+    """
+    major = ffmpeg_major()
+    return "-filter_complex_script" if major is not None and major < 7 else "-/filter_complex"
+
+
 def low_priority_prefix(efficiency_cores: bool = False) -> list[str]:
     """nice keeps ffmpeg from starving the foreground. taskpolicy -b also pins it to efficiency cores (slower)."""
     prefix = ["nice", "-n", "19"]
