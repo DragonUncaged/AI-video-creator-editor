@@ -37,4 +37,13 @@ Keep the bottom 20% and the right edge clear of important content. YouTube draws
 
 ## From a long video
 
-To cut a Short from a finished long video, `vedit init` a new short-format video, ingest the same raw files, copy the transcript cache over (`work/transcripts/`), and cut only the segments for the Short. Note the source video in notes.md.
+To cut a Short from a finished long video, give `vedit short` the parts of the long video's output you want, in the times you see in its preview:
+
+```bash
+vedit short "ssh hook" --from 2026-12-05-how-ssh-works --range 1:15-1:52
+vedit short "ssh hook" --from 2026-12-05-how-ssh-works --range 0:04-0:09 --range 1:15-1:52   # two parts
+```
+
+It makes a new short-format folder (1080x1920, `stack` layout, captions on), links the same raw files and proxies, copies the transcripts so nothing is transcribed again, and keeps only the long edit's segments inside the ranges, with their cuts. Range edges are snapped to word boundaries. Blurs, zooms and highlights come along. Overlays don't, because they were placed for 16:9 (`--keep-overlays` keeps them). A `pip` layout becomes the Short's default. The source video and ranges go in the new notes.md.
+
+The parts play in the long video's order. Then tighten the cut for a Short (cut strength and layout rules above), zoom the screen hard, and check every blur in the 9:16 framing.

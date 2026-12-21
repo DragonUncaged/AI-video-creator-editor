@@ -79,6 +79,14 @@ Edit the video in ~/Movies/raw/episode-12 into a long-form YouTube video. Cut it
 the code when I talk about it, blur anything secret, and open the review player when it's ready.
 ```
 
+To turn part of a finished video into a Short:
+
+```text
+Make a Short from 1:15 to 1:52 of the episode-12 video. Tighten it for a Short and open the review player.
+```
+
+The agent runs `vedit short`, which reuses the long video's footage and transcript, so nothing is ingested or transcribed again. See [taste/shorts.md](taste/shorts.md#from-a-long-video).
+
 ## Make a video from a topic
 
 The [generate-video](.claude/skills/generate-video/SKILL.md) skill runs it. The agent stops for you at each step, and nothing costs money until step 5.
@@ -161,7 +169,7 @@ The [edit-video](.claude/skills/edit-video/SKILL.md) skill runs it:
 12. **4K render in chunks.** Each kept segment is one cached chunk, so a review note re-renders only its chunk. `vedit render --watch` starts while you are still watching. Renders run under `nice` so the machine stays usable.
 13. **Chapters.** `vedit chapters check` enforces YouTube's rules: the first chapter at 0:00, at least three chapters, each at least 10 seconds long.
 14. **Thumbnail.** `vedit cover` lays a frame (or your photo) and a short title out as a YouTube thumbnail and a 9:16 cover, following `taste/thumbnails.md`.
-15. **Upload a draft.** Only when you ask. Always private, dry run first. A person makes the video public.
+15. **Upload a draft.** Only when you ask. `vedit metadata check` checks the title, description and tags against YouTube's limits first. Always private, dry run first. A person makes the video public.
 16. **Write history.** `notes.md` records what you asked for, what the agent did, and every review note, so the next video can reuse any of it.
 
 `edl.json` (the edit decision list) is the only source of truth. Every render reads it, and so does every review edit. All times in it are on the master clock, the clock of the reference source (usually the mic).
@@ -281,7 +289,7 @@ The video this project copies uses OpenAI's Whisper API and reports one recurrin
 
 What `vedit` does about it:
 
-- **Providers.** `local` (the default) runs Whisper large-v3-turbo on the Mac's GPU through mlx-whisper, so audio never leaves the machine. The first run downloads the model (about 1.6 GB). `scribe` (ElevenLabs Scribe) and `openai` (whisper-1) are there when a key is set in `.env`.
+- **Providers.** `local` (the default) runs Whisper large-v3-turbo on your machine, so audio never leaves it: on the Mac's GPU through mlx-whisper, and through faster-whisper on Linux, Windows and Intel Macs (`VEDIT_LOCAL_DEVICE=cuda` uses an NVIDIA GPU). The first run downloads the model (about 1.6 GB). `scribe` (ElevenLabs Scribe) and `openai` (whisper-1) are there when a key is set in `.env`.
 - **Verbatim.** Local and OpenAI runs get a prompt full of fillers, which nudges Whisper to keep "um" and repeats instead of tidying them away.
 - **Word level only.** It never cuts from phrase-level or SRT output.
 - **Boundary check.** `vedit boundaries` re-transcribes a 3-second window around each cut edge in a retake zone, and suggests a corrected edge.
@@ -318,6 +326,8 @@ What `vedit` does about it:
 | `verify [--final] [--sheets] [--transcribe]`                        | Length, loudness, pops at joins, cut sheets, word diff                                                                                 |
 | `review`, `comments list\|wait\|resolve`                            | The player and the comment loop                                                                                                        |
 | `chapters check`, `captions srt`                                    | YouTube chapter rules, output-timeline SRT                                                                                             |
+| `short <name> --from <long> --range 1:15-1:52`                      | Cut a 9:16 Short from a long video's edit, reusing its footage, proxies and transcripts                                                |
+| `metadata check`                                                    | Check `out/metadata.json` against YouTube's limits (title, description, tags, category). `upload` runs it too                          |
 | `record terminal <tape>`, `record browser <steps.json>`             | VHS terminal recordings, scripted Chrome recordings                                                                                    |
 | `upload [--no-dry-run] [--thumbnail-only]`                          | YouTube Data API upload, always private, with the thumbnail from `vedit cover`                                                         |
 
@@ -337,12 +347,12 @@ These live in `AGENTS.md`. Everything in `taste/` is a default the agent can bre
 
 ## Requirements
 
-- macOS on Apple Silicon is the main platform. It gets hardware encoding (VideoToolbox), on-device transcription (mlx-whisper), OCR (macOS Vision) and the `say` draft voice.
+- macOS on Apple Silicon is the main platform. It gets hardware encoding (VideoToolbox), GPU transcription (mlx-whisper), OCR (macOS Vision) and the `say` draft voice.
 - Linux and Windows run the rest:
   - Renders fall back to libx264, which is slower.
   - Drafts use the `silent` voice.
-  - Transcription uses the `scribe` or `openai` provider.
-  - Secret-scanning OCR isn't available, so check screens by eye.
+  - Local transcription uses faster-whisper (installed by `cli[local]`). It runs on the CPU unless you have an NVIDIA GPU.
+  - Secret-scanning OCR uses Tesseract (`apt install tesseract-ocr`, or `choco install tesseract` on Windows), which misses more than macOS Vision. Scan densely and still look at the screens.
 - ffmpeg and ffprobe 6.0 or newer (7+ recommended). `vedit doctor` checks the version.
 - Python 3.11 or newer.
 - For animated pages and browser recordings: Playwright and Google Chrome, or Playwright's Chromium.
@@ -365,6 +375,9 @@ The tests cover:
 - the generated-video path: word timing, cue scheduling, builds, local effects, and the ElevenLabs balance guard
 - the animated page: capture is frame-exact and cached, and a draft flow from script to storyboard calls no paid API
 - covers: `cover.json` defaults, the sizes and the 2 MB limit, the title inside Instagram's grid crop, and page text hidden from the picture
+- Shorts cut from a long video: ranges across cuts, word snapping, linked footage, and a vertical render
+- `metadata.json` against YouTube's limits, and `upload` refusing what YouTube would reject
+- faster-whisper and Tesseract, the local transcription and OCR off the Mac (faster-whisper is mocked; the Tesseract test runs where it is installed)
 
 The ElevenLabs and fal.ai clients are tested against mocked responses, so the tests never spend money. `cli/tests/conftest.py` keeps every run hermetic: it ignores your `.env`, clears API keys and fails any test that tries a real HTTP request. Tests that need Chrome are skipped where it isn't installed.
 

@@ -1,14 +1,18 @@
 """Word-level transcripts, cached per source file, in each source's own clock.
 
 Providers:
-  local   mlx-whisper on Apple Silicon (default, free, audio never leaves the machine)
+  local   Whisper on this machine (default, free, audio never leaves it): mlx-whisper on Apple
+          Silicon, faster-whisper on Linux, Windows and Intel Macs
   scribe  ElevenLabs Scribe (verbatim, keeps fillers and repeats, tags audio events)
   openai  OpenAI whisper-1 with word timestamps
 """
 from __future__ import annotations
 
+import functools
 import os
+import platform
 import re
+import sys
 import tempfile
 from pathlib import Path
 
@@ -39,7 +43,65 @@ def is_filler(word: str) -> bool:
 # ---------------------------------------------------------------------------
 # Providers. Each takes a WAV path (16 kHz mono) and returns words in that file's clock.
 
+def _apple_silicon() -> bool:
+    return sys.platform == "darwin" and platform.machine() == "arm64"
+
+
+def local_backend() -> str | None:
+    """Which on-device Whisper is installed: "mlx" on Apple Silicon, else "faster", else None."""
+    import importlib.util
+    if _apple_silicon() and importlib.util.find_spec("mlx_whisper"):
+        return "mlx"
+    if importlib.util.find_spec("faster_whisper"):
+        return "faster"
+    return None
+
+
+def faster_model_name(model: str | None) -> str:
+    """faster-whisper's name for a model. .env.example names the mlx build; map it to the same model."""
+    model = model or "large-v3-turbo"
+    if model.startswith("mlx-community/"):
+        model = model.split("/", 1)[1].removeprefix("whisper-")
+        for suffix in ("-mlx", "-4bit", "-8bit", "-q4", "-fp16"):
+            model = model.removesuffix(suffix)
+    return model
+
+
+@functools.lru_cache(maxsize=2)
+def _faster_model(name: str, device: str, compute_type: str):
+    from faster_whisper import WhisperModel
+    return WhisperModel(name, device=device, compute_type=compute_type)
+
+
 def _local(wav: Path, model: str | None, verbatim: bool) -> tuple[list[dict], str]:
+    backend = local_backend()
+    if backend == "mlx":
+        return _local_mlx(wav, model, verbatim)
+    if backend == "faster":
+        return _local_faster(wav, model, verbatim)
+    hint = "'cli[local]'" if _apple_silicon() else "'cli[local]' (faster-whisper)"
+    raise VeditError(f"Local transcription needs Whisper on this machine: pip install -e {hint}. "
+                     "Or pick a cloud provider with --provider scribe or openai.")
+
+
+def _local_faster(wav: Path, model: str | None, verbatim: bool) -> tuple[list[dict], str]:
+    name = faster_model_name(model or os.environ.get("VEDIT_LOCAL_MODEL"))
+    device = os.environ.get("VEDIT_LOCAL_DEVICE", "auto")          # auto, cpu or cuda
+    compute = os.environ.get("VEDIT_LOCAL_COMPUTE", "default")     # e.g. int8 on a slow CPU
+    m = _faster_model(name, device, compute)
+    # No VAD filter: it would drop the quiet fillers and retakes the cut needs to see.
+    segments, info = m.transcribe(str(wav), word_timestamps=True, initial_prompt=VERBATIM_PROMPT if verbatim else None,
+                                  condition_on_previous_text=False, vad_filter=False)
+    words = []
+    for seg in segments:
+        for w in seg.words or []:
+            text = w.word.strip()
+            if text:
+                words.append({"w": text, "s": round(float(w.start), 3), "e": round(float(w.end), 3), "type": "word"})
+    return words, getattr(info, "language", "") or ""
+
+
+def _local_mlx(wav: Path, model: str | None, verbatim: bool) -> tuple[list[dict], str]:
     # The Xet transfer client stalled at 0 bytes on this machine while plain HTTPS worked.
     # Set HF_HUB_DISABLE_XET=0 in .env to try Xet again.
     os.environ.setdefault("HF_HUB_DISABLE_XET", "1")

@@ -57,9 +57,16 @@ def cmd_doctor(args):
         line("h264_videotoolbox" in encoders, "optional: VideoToolbox H.264 encoder (macOS)",
              "" if "h264_videotoolbox" in encoders else "renders use libx264 instead, slower")
         line("libx264" in encoders or "h264_videotoolbox" in encoders, "an H.264 encoder (libx264 or VideoToolbox)")
-    for mod, label, hint in (("mlx_whisper", "optional: local transcription", "pip install -e 'cli[local]'"),
-                             ("ocrmac", "optional: OCR for redaction", "pip install -e 'cli[ocr]'"),
-                             ("playwright", "optional: browser recording", "pip install -e 'cli[record]'"),
+    from .ocr import ocr_backend
+    from .transcribe import local_backend
+    lb = local_backend()
+    line(lb, "optional: local transcription",
+         {"mlx": "mlx-whisper", "faster": "faster-whisper"}.get(lb, "pip install -e 'cli[local]'"))
+    ob = ocr_backend()
+    line(ob, "optional: OCR for redaction",
+         {"vision": "macOS Vision", "tesseract": "Tesseract"}.get(
+             ob, "pip install -e 'cli[ocr]'" if sys.platform == "darwin" else "apt install tesseract-ocr"))
+    for mod, label, hint in (("playwright", "optional: browser recording", "pip install -e 'cli[record]'"),
                              ("googleapiclient", "optional: YouTube upload", "pip install -e 'cli[youtube]'")):
         try:
             __import__(mod)
@@ -550,6 +557,37 @@ def cmd_captions(args):
     print(f"wrote {out}")
 
 
+def cmd_metadata(args):
+    from .metadata import CATEGORIES, check_file
+    v = _video(args)
+    path = Path(args.file) if args.file else v.out / "metadata.json"
+    r = check_file(v, path)
+    for e in r.errors:
+        print(f"problem  {e}")
+    for w in r.warnings:
+        print(f"warning  {w}")
+    meta = json.loads(path.read_text())
+    cat = str(meta.get("category_id", "28"))
+    print(f"title {len(meta.get('title') or '')}/100 chars, description {len(r.description.encode())}/5000 bytes, "
+          f"{len(meta.get('tags', []) or [])} tags, category {cat} {CATEGORIES.get(cat, '?')}: "
+          f"{'ok' if r.ok else 'fix the problems above'}")
+    return 0 if r.ok else 1
+
+
+def cmd_short(args):
+    from .shorts import find_long, make_short, parse_range
+    long_video = find_long(args.source or args.video)
+    ranges = [parse_range(r) for r in args.range]
+    v, notes = make_short(args.name, long_video, ranges, args.title, args.master, args.keep_overlays)
+    edl = v.load_edl()
+    from .edl import output_duration
+    print(f"created {v.dir} from {long_video.slug}: {len(edl['segments'])} segments, "
+          f"{output_duration(edl):.1f}s, 1080x1920\ncurrent video: {v.slug}")
+    for n in notes:
+        print(f"note: {n}")
+    print("next: vedit edl show, tighten the cut for a Short (taste/shorts.md), then vedit preview")
+
+
 def cmd_record(args):
     from . import record
     v = _video(args)
@@ -871,6 +909,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file", nargs="?")
     p = add("captions", cmd_captions, "write out/captions.srt on the output timeline")
     p.add_argument("captions_cmd", choices=["srt"])
+    p = add("metadata", cmd_metadata, "check out/metadata.json against YouTube's limits before an upload")
+    p.add_argument("metadata_cmd", choices=["check"])
+    p.add_argument("file", nargs="?")
+    p = add("short", cmd_short, "cut a 9:16 Short from a long video, reusing its footage and transcripts")
+    p.add_argument("name", help="name of the new Short's folder")
+    p.add_argument("--from", dest="source", help="the long video (default: --video or the current video)")
+    p.add_argument("--range", action="append", required=True,
+                   help="start-end on the long video's output timeline, e.g. 1:15-1:52 (repeatable)")
+    p.add_argument("--master", action="store_true", help="read the ranges on the master clock instead")
+    p.add_argument("--title")
+    p.add_argument("--keep-overlays", action="store_true", help="keep the long video's overlays (made for 16:9)")
     p = add("record", cmd_record, "scripted terminal or browser recording")
     rsub = p.add_subparsers(dest="record_cmd", required=True)
     r = rsub.add_parser("terminal")

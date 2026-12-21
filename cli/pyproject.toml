@@ -11,9 +11,11 @@ requires-python = ">=3.11"
 dependencies = ["numpy>=1.26", "pillow>=10", "requests>=2.31", "pygments>=2.14"]
 
 [project.optional-dependencies]
-# mlx-whisper needs Apple Silicon and ocrmac needs macOS. Elsewhere these extras install nothing:
-# use the scribe or openai transcription providers, and check screens for secrets by eye.
-local = ["mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'"]
+# Local transcription uses mlx-whisper on Apple Silicon and faster-whisper everywhere else.
+# OCR uses macOS Vision (ocrmac) on a Mac. Elsewhere it uses the tesseract program, which pip
+# can't install: apt install tesseract-ocr (Linux) or choco install tesseract (Windows).
+local = ["mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'",
+         "faster-whisper>=1.1; sys_platform != 'darwin' or platform_machine != 'arm64'"]
 ocr = ["ocrmac>=1.0; sys_platform == 'darwin'"]
 record = ["playwright>=1.45"]
 youtube = ["google-api-python-client>=2.100", "google-auth-oauthlib>=1.2"]

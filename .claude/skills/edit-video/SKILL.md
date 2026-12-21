@@ -11,7 +11,7 @@ This skill runs the whole pipeline and calls the stage skills in order. Each sta
 
 1. Get the brief. What is the video, who is it for, long or Short, target length, anything that must stay or must go. If the user gave footage with no brief, look at the transcript first and then ask two or three questions shaped by what you see. Don't run a fixed questionnaire.
 2. Check for a reuse request. If the user says "like the last one" or names an old video, read that folder's `notes.md` and `edl.json` before anything else.
-3. Read `taste/style.md`, `taste/brand.md` and, for 9:16, `taste/shorts.md`.
+3. Read `taste/style.md`, `taste/brand.md` and, for 9:16, `taste/shorts.md`. For a Short cut from a video that is already edited, start with `vedit short` (see "From a long video" in `taste/shorts.md`) instead of ingesting the footage again.
 
 ## The steps
 

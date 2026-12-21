@@ -5,12 +5,18 @@ so this tool never echoes them in full.
 """
 from __future__ import annotations
 
+import csv
+import io
+import os
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from . import media
 from .edl import next_id, source_of_role
-from .project import Video, VeditError, read_json, write_json
+from .project import VeditError, Video, read_json, write_json
 
 PATTERNS = {
     "email": r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
@@ -48,8 +54,33 @@ def matches(text: str) -> list[tuple[str, str]]:
     return found
 
 
+def ocr_backend() -> str | None:
+    """"vision" (macOS, through ocrmac), "tesseract" (any system with the tesseract binary), or None."""
+    if sys.platform == "darwin":
+        import importlib.util
+        if importlib.util.find_spec("ocrmac"):
+            return "vision"
+    if tesseract_bin():
+        return "tesseract"
+    return None
+
+
+def tesseract_bin() -> str | None:
+    return os.environ.get("VEDIT_TESSERACT") or shutil.which("tesseract")
+
+
 def _ocr_image(path: Path) -> list[tuple[str, tuple[float, float, float, float]]]:
     """Lines of text with [x, y, w, h] boxes, top-left origin, 0..1."""
+    backend = ocr_backend()
+    if backend == "vision":
+        return _ocr_vision(path)
+    if backend == "tesseract":
+        return _ocr_tesseract(path)
+    hint = "pip install -e 'cli[ocr]'" if sys.platform == "darwin" else "install tesseract (apt install tesseract-ocr, or choco install tesseract on Windows)"
+    raise VeditError(f"OCR needs macOS Vision or Tesseract: {hint}")
+
+
+def _ocr_vision(path: Path) -> list[tuple[str, tuple[float, float, float, float]]]:
     try:
         from ocrmac import ocrmac
     except ImportError as e:
@@ -57,6 +88,46 @@ def _ocr_image(path: Path) -> list[tuple[str, tuple[float, float, float, float]]
     out = []
     for text, _conf, (x, y, w, h) in ocrmac.OCR(str(path), recognition_level="accurate").recognize():
         out.append((text, (x, 1 - y - h, w, h)))  # Vision boxes start at the bottom-left
+    return out
+
+
+def _ocr_tesseract(path: Path) -> list[tuple[str, tuple[float, float, float, float]]]:
+    # psm 11 (sparse text) finds the scattered labels, fields and terminal lines of a screen recording
+    # better than the default page layout, which expects paragraphs.
+    psm = os.environ.get("VEDIT_TESSERACT_PSM", "11")
+    r = subprocess.run([tesseract_bin(), str(path), "stdout", "--psm", psm, "-l", os.environ.get("VEDIT_TESSERACT_LANG", "eng"), "tsv"],
+                       capture_output=True, text=True, check=False)
+    if r.returncode != 0:
+        raise VeditError(f"tesseract failed on {path.name}: {r.stderr.strip()[-300:]}")
+    return tesseract_lines(r.stdout)
+
+
+def tesseract_lines(tsv: str) -> list[tuple[str, tuple[float, float, float, float]]]:
+    """Join tesseract's TSV words into lines, with boxes as fractions of the page (level 1 row)."""
+    page_w = page_h = None
+    lines: dict[tuple, list[dict]] = {}
+    for row in csv.DictReader(io.StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
+        try:
+            level = int(row["level"])
+            left, top, w, h = (int(row[k]) for k in ("left", "top", "width", "height"))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if level == 1:
+            page_w, page_h = w, h
+        text = (row.get("text") or "").strip()
+        if level != 5 or not text:
+            continue
+        key = (row["page_num"], row["block_num"], row["par_num"], row["line_num"])
+        lines.setdefault(key, []).append({"t": text, "x": left, "y": top, "w": w, "h": h})
+    if not page_w or not page_h:
+        return []
+    out = []
+    for words in lines.values():
+        words.sort(key=lambda d: d["x"])
+        x0, y0 = min(d["x"] for d in words), min(d["y"] for d in words)
+        x1, y1 = max(d["x"] + d["w"] for d in words), max(d["y"] + d["h"] for d in words)
+        out.append((" ".join(d["t"] for d in words),
+                    (x0 / page_w, y0 / page_h, (x1 - x0) / page_w, (y1 - y0) / page_h)))
     return out
 
 

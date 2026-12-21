@@ -16,6 +16,8 @@ vedit ocr-scan --every 1         # denser, for fast-scrolling screens
 vedit redact list                # the candidates
 ```
 
+OCR runs on macOS Vision on a Mac, and on Tesseract everywhere else (`apt install tesseract-ocr`, or `choco install tesseract` on Windows). `vedit doctor` says which one you have. Tesseract misreads small or anti-aliased text more often than Vision, so on Linux and Windows scan with `--every 1` and look at the frames yourself too.
+
 The scan matches emails, API key formats (OpenAI, Anthropic, AWS, GitHub, Slack, Google), JWTs, private keys, phone numbers, `password=` style assignments and long random tokens. It merges hits across frames into time ranges.
 
 Output masks every match. You see `sk-p...3x (51 chars)`, never the value. Keep it that way in notes.md, comment replies and anything you write.

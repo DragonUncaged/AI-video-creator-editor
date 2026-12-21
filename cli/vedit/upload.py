@@ -14,7 +14,6 @@ import time
 from pathlib import Path
 
 from . import media
-from .chapters import check, fmt, parse
 from .project import Video, VeditError, read_json
 
 CONFIG = Path(os.environ.get("VEDIT_CONFIG_DIR", Path.home() / ".config" / "vedit"))
@@ -22,29 +21,16 @@ SCOPES = ["https://www.googleapis.com/auth/youtube.upload", "https://www.googlea
 
 
 def build_request(video: Video, file: Path, metadata: Path) -> dict:
+    from .metadata import check_file
     if not file.exists():
         raise VeditError(f"No {file}. Run `vedit render` first.")
-    if not metadata.exists():
-        raise VeditError(f"No {metadata}. Write it first: {{title, description, tags, category_id, made_for_kids}}")
+    report = check_file(video, metadata)
+    if report.errors:
+        raise VeditError(f"{metadata.name} breaks YouTube's rules (`vedit metadata check` lists them):\n  "
+                         + "\n  ".join(report.errors))
     meta = read_json(metadata)
-    if not meta.get("title"):
-        raise VeditError("metadata.json needs a title")
-    if len(meta["title"]) > 100:
-        raise VeditError("YouTube titles are limited to 100 characters")
-    desc = meta.get("description", "")
-    chapters_file = video.out / "chapters.txt"
-    if chapters_file.exists():
-        chapters = parse(chapters_file.read_text())
-        problems = check(chapters, None)
-        if problems:
-            raise VeditError("chapters.txt breaks YouTube's rules:\n  " + "\n  ".join(problems))
-        block = "\n".join(f"{fmt(t)} {title}" for t, title in chapters)
-        if block not in desc:
-            desc = (desc.rstrip() + "\n\n" + block).strip()
-    if len(desc.encode()) > 5000:
-        raise VeditError("The description is over YouTube's 5000-byte limit")
     return {
-        "snippet": {"title": meta["title"], "description": desc, "tags": meta.get("tags", []),
+        "snippet": {"title": meta["title"], "description": report.description, "tags": meta.get("tags", []),
                     "categoryId": str(meta.get("category_id", "28"))},
         "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": bool(meta.get("made_for_kids", False))},
     }
@@ -127,6 +113,9 @@ def upload(video: Video, file: Path, metadata: Path, dry_run: bool, log=print) -
     log("privacy     private (fixed; a person publishes)")
     log(_thumb_line(video, thumb))
     log(f"tags        {', '.join(body['snippet']['tags']) or '-'}")
+    from .metadata import check_file
+    for w in check_file(video, metadata).warnings:
+        log(f"warning     {w}")
     log("description:\n" + "\n".join("  " + ln for ln in body["snippet"]["description"].splitlines()))
     if dry_run:
         log("DRY RUN: nothing was uploaded. Re-run with --no-dry-run after the user confirms.")
